@@ -55,7 +55,7 @@
   li label { display: flex; align-items: center; gap: 10px; padding: 10px 8px; border-radius: 6px; cursor: pointer; font-size: 16px; }
   li label:hover { background: #e9eef1; }
   li input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
-  .dot { width: 14px; height: 14px; border-radius: 50%; border: 1px solid #222; flex: none; }
+  .dot { width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid #111; flex: none; }
   .count { margin-left: auto; color: var(--sub); font-size: 14px; }
   .note { margin: 0; padding: 12px 20px 16px; font-size: 13px; line-height: 1.5; color: var(--sub); border-top: 1px solid var(--line); }
   .near { margin: 8px 12px 12px; padding: 12px; background: #fff; border: 1px solid var(--line); border-radius: 8px; }
@@ -70,7 +70,8 @@
   #nearList .nm { flex: 1; }
   #nearList .dist { color: var(--sub); font-size: 13px; white-space: nowrap; }
   #map { flex: 1; min-width: 0; }
-  #map.picking { cursor: crosshair; }
+  #map.picking, #map.picking .leaflet-interactive { cursor: crosshair !important; }
+  .near button.active { background: #fff3cd; border-color: #b8860b; }
   .popup-name { font-weight: 700; font-size: 15px; margin-bottom: 4px; }
   .popup-line { font-size: 13px; color: #444; margin: 2px 0; }
   :focus-visible { outline: 3px solid #f2a900; outline-offset: 2px; }
@@ -135,8 +136,8 @@
 <script>
   // 카테고리 이름과 지도 점 색
   const CATEGORIES = [
-    ['주거', '#0072B2'], ['음식·상점', '#E69F00'], ['의료·복지', '#D55E00'], ['교육·보육', '#009E73'],
-    ['공공기관', '#6A3D9A'], ['문화·체육·종교', '#CC79A7'], ['생활편의', '#F0E442'], ['기타', '#9AA5AD']
+    ['주거', '#00B4FF'], ['음식·상점', '#E69F00'], ['의료·복지', '#0050FF'], ['교육·보육', '#228833'],
+    ['공공기관', '#332288'], ['문화·체육·종교', '#FFFF33'], ['생활편의', '#E7298A'], ['기타', '#555555']
   ];
 
   // 세종시 주변으로만 움직이게 막아둔 범위 (남서쪽 끝, 북동쪽 끝)
@@ -198,7 +199,7 @@
 
   FACILITIES.forEach(f => {
     const marker = L.circleMarker([f[4], f[5]], {
-      radius: 7, color: '#222', weight: 1, fillColor: colorOf[f[2]], fillOpacity: 0.85
+      radius: 8, color: '#111', weight: 1.5, fillColor: colorOf[f[2]], fillOpacity: 1
     });
     marker.bindPopup(() => makePopup(f));
     marker.addTo(layers[f[2]]);
@@ -317,10 +318,33 @@
     }, { enableHighAccuracy: true, timeout: 10000 });
   });
 
-  document.getElementById('pick').addEventListener('click', () => {
-    statusEl.textContent = '지도에서 기준으로 삼을 곳을 한 번 눌러 주세요.';
+  // "지도에서 고르기": 켜져 있는 동안에는 무엇을 눌러도(시설 점 위 포함) 그 자리가 기준 위치가 돼요
+  let picking = false;
+  const pickBtn = document.getElementById('pick');
+  function stopPicking() {
+    picking = false;
+    mapEl.classList.remove('picking');
+    pickBtn.textContent = '지도에서 고르기';
+    pickBtn.classList.remove('active');
+  }
+  function handlePick(latlng) {
+    if (!picking) return;
+    stopPicking();
+    map.closePopup(); // 시설 점을 눌러서 열린 정보 창은 닫기
+    setCenter(latlng, false);
+  }
+  pickBtn.addEventListener('click', () => {
+    if (picking) { stopPicking(); statusEl.textContent = '위치 고르기를 취소했어요.'; return; }
+    picking = true;
     mapEl.classList.add('picking');
-    map.once('click', e => { mapEl.classList.remove('picking'); setCenter(e.latlng, false); });
+    pickBtn.textContent = '고르기 취소';
+    pickBtn.classList.add('active');
+    statusEl.textContent = '기준으로 삼을 곳을 지도에서 눌러 주세요. 시설 점 위를 눌러도 그 자리가 기준이 돼요. (Esc로 취소)';
+  });
+  map.on('click', e => handlePick(e.latlng));
+  items.forEach(it => it.marker.on('click', e => handlePick(e.latlng))); // 점은 클릭을 지도까지 전달하지 않아서 따로 연결
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && picking) { stopPicking(); statusEl.textContent = '위치 고르기를 취소했어요.'; }
   });
 
   radiusSel.addEventListener('change', refreshNear);
