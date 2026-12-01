@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>세종시 무장애 시설 지도</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+  :root { --ink:#1f2933; --sub:#5b6770; --line:#d9dee3; --bg:#f6f8f9; --accent:#0b5c8a; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { font-family: "Pretendard","Malgun Gothic","Apple SD Gothic Neo",sans-serif; color: var(--ink); display: flex; }
+  aside { width: 340px; flex: none; background: var(--bg); border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
+  header { padding: 20px 20px 14px; }
+  h1 { font-size: 22px; line-height: 1.3; margin: 0 0 6px; }
+  .total { margin: 0; color: var(--sub); font-size: 14px; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .search { padding: 0 20px 12px; }
+  .search input { width: 100%; padding: 10px 12px; font: inherit; font-size: 15px; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
+  .search input:focus-visible { border-color: var(--accent); }
+  #results { list-style: none; margin: 6px 0 0; padding: 0; max-height: 240px; overflow-y: auto; background: #fff; border: 1px solid var(--line); border-radius: 6px; }
+  #results:empty { display: none; }
+  #results li.msg { padding: 10px 12px; font-size: 14px; color: var(--sub); }
+  #results button { width: 100%; text-align: left; font: inherit; background: none; border: 0; border-bottom: 1px solid var(--line); padding: 9px 12px; cursor: pointer; display: block; }
+  #results button:hover { background: #e9eef1; }
+  #results .rn { display: flex; align-items: center; gap: 8px; font-size: 15px; }
+  #results .ra { font-size: 13px; color: var(--sub); margin: 2px 0 0 22px; }
+  #list li { display: flex; align-items: center; gap: 4px; }
+  #list li label { flex: 1; min-width: 0; }
+  .list-btn { flex: none; font: inherit; font-size: 13px; padding: 6px 10px; border: 1px solid var(--line); background: #fff; border-radius: 6px; cursor: pointer; }
+  .list-btn:hover { border-color: var(--accent); }
+  #listView { display: none; flex: 1; min-height: 0; flex-direction: column; }
+  aside.listing #listView { display: flex; }
+  aside.listing .search, aside.listing .actions, aside.listing .scroll { display: none; }
+  .lv-top { display: flex; align-items: center; gap: 10px; padding: 0 20px 8px; }
+  .lv-top button { font: inherit; font-size: 14px; padding: 6px 10px; border: 1px solid var(--line); background: #fff; border-radius: 6px; cursor: pointer; }
+  .lv-top h2 { font-size: 17px; margin: 0; }
+  .lv-filter { padding: 0 20px 8px; display: flex; gap: 8px; align-items: center; }
+  .lv-filter select { flex: 1; min-width: 0; font: inherit; font-size: 14px; padding: 7px 8px; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
+  #lvList { list-style: none; margin: 0; padding: 0 12px 8px; overflow-y: auto; flex: 1; }
+  #lvList button { width: 100%; text-align: left; font: inherit; background: none; border: 0; border-bottom: 1px solid var(--line); padding: 9px 8px; cursor: pointer; display: block; }
+  #lvList button:hover { background: #e9eef1; }
+  #lvList .ln { font-size: 15px; }
+  #lvList .lt { font-size: 13px; color: var(--sub); margin-top: 2px; }
+  .popup-ul { margin: 2px 0 0; padding-left: 18px; font-size: 13px; color: #1f2933; }
+  .popup-head { font-size: 13px; font-weight: 700; margin-top: 6px; }
+  #lvList .la { font-size: 13px; margin-top: 2px; color: var(--accent); }
+  #lvList .la.dim { color: var(--sub); }
+  .lv-only { padding: 0 20px 8px; font-size: 14px; display: flex; gap: 8px; align-items: center; cursor: pointer; }
+  .actions { display: flex; gap: 8px; padding: 0 20px 12px; }
+  .actions button { flex: 1; padding: 8px; font: inherit; font-size: 14px; border: 1px solid var(--line); background: #fff; border-radius: 6px; cursor: pointer; }
+  .actions button:hover { border-color: var(--accent); }
+  .scroll { flex: 1; overflow-y: auto; min-height: 0; }
+  ul { list-style: none; margin: 0; padding: 0 12px; }
+  li label { display: flex; align-items: center; gap: 10px; padding: 10px 8px; border-radius: 6px; cursor: pointer; font-size: 16px; }
+  li label:hover { background: #e9eef1; }
+  li input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+  .dot { width: 14px; height: 14px; border-radius: 50%; border: 1px solid #222; flex: none; }
+  .count { margin-left: auto; color: var(--sub); font-size: 14px; }
+  .note { margin: 0; padding: 12px 20px 16px; font-size: 13px; line-height: 1.5; color: var(--sub); border-top: 1px solid var(--line); }
+  .near { margin: 8px 12px 12px; padding: 12px; background: #fff; border: 1px solid var(--line); border-radius: 8px; }
+  .near h2 { font-size: 16px; margin: 0 0 10px; }
+  .near .row { display: flex; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
+  .near button, .near select { font: inherit; font-size: 14px; padding: 8px 10px; border: 1px solid var(--line); background: #fff; border-radius: 6px; cursor: pointer; }
+  .near button:hover { border-color: var(--accent); }
+  .near button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .near .status { font-size: 14px; color: var(--sub); margin: 6px 0; line-height: 1.5; }
+  #nearList { list-style: none; margin: 0; padding: 0; }
+  #nearList button { width: 100%; text-align: left; display: flex; align-items: center; gap: 8px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: 9px 4px; }
+  #nearList .nm { flex: 1; }
+  #nearList .dist { color: var(--sub); font-size: 13px; white-space: nowrap; }
+  #map { flex: 1; min-width: 0; }
+  #map.picking { cursor: crosshair; }
+  .popup-name { font-weight: 700; font-size: 15px; margin-bottom: 4px; }
+  .popup-line { font-size: 13px; color: #444; margin: 2px 0; }
+  :focus-visible { outline: 3px solid #f2a900; outline-offset: 2px; }
+  @media (max-width: 720px) {
+    body { flex-direction: column-reverse; }
+    aside { width: 100%; height: 42%; border-right: 0; border-top: 1px solid var(--line); }
+    header { padding: 12px 16px 8px; }
+    h1 { font-size: 18px; }
+    .note { display: none; }
+  }
+</style>
+</head>
+<body>
+<aside>
+  <header>
+    <h1>세종시 무장애 시설 지도</h1>
+    <p class="total" id="total"></p>
+  </header>
+  <div class="search">
+    <label for="q" class="sr">시설 이름 또는 주소 검색</label>
+    <input type="search" id="q" placeholder="시설 이름이나 주소로 찾기" autocomplete="off">
+    <ul id="results" aria-live="polite"></ul>
+  </div>
+  <div class="actions">
+    <button type="button" id="all">전체 보기</button>
+    <button type="button" id="none">전체 끄기</button>
+  </div>
+  <div class="scroll">
+    <ul id="list"></ul>
+    <section class="near" aria-labelledby="nearTitle">
+      <h2 id="nearTitle">내 주변 시설 보기</h2>
+      <div class="row">
+        <button type="button" id="locate" class="primary">내 위치 찾기</button>
+        <button type="button" id="pick">지도에서 고르기</button>
+      </div>
+      <div class="row">
+        <label for="radius">반경</label>
+        <select id="radius">
+          <option value="500">500m</option>
+          <option value="1000" selected>1km</option>
+          <option value="2000">2km</option>
+        </select>
+        <button type="button" id="clearNear">지우기</button>
+      </div>
+      <p class="status" id="nearStatus" aria-live="polite">기준 위치를 정하면 가까운 순서로 보여드려요. 켜 둔 카테고리만 대상이에요.</p>
+      <ul id="nearList"></ul>
+    </section>
+  </div>
+  <section id="listView" aria-label="카테고리별 시설 목록">
+    <div class="lv-top"><button type="button" id="lvBack">← 돌아가기</button><h2 id="lvTitle"></h2></div>
+    <div class="lv-filter"><label for="lvType">세부 유형</label><select id="lvType"></select></div>
+    <label class="lv-only"><input type="checkbox" id="lvOnly"> 편의시설 정보가 있는 시설만 보기</label>
+    <ul id="lvList"></ul>
+  </section>
+  <p class="note" id="note">장애인 편의시설 현황에 등록된 시설의 위치입니다. 경사로·승강기 등 휠체어 이용 가능 여부는 방문 전에 확인해 주세요.</p>
+</aside>
+<div id="map" role="application" aria-label="세종시 무장애 시설 지도"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="data.js"></script>
+<script src="access.js"></script>
+<script>
+  // 카테고리 이름과 지도 점 색
+  const CATEGORIES = [
+    ['주거', '#0072B2'], ['음식·상점', '#E69F00'], ['의료·복지', '#D55E00'], ['교육·보육', '#009E73'],
+    ['공공기관', '#6A3D9A'], ['문화·체육·종교', '#CC79A7'], ['생활편의', '#F0E442'], ['기타', '#9AA5AD']
+  ];
+
+  // 세종시 주변으로만 움직이게 막아둔 범위 (남서쪽 끝, 북동쪽 끝)
+  const SEJONG_BOUNDS = [[36.36, 127.05], [36.80, 127.46]];
+  const map = L.map('map', {
+    preferCanvas: true,
+    maxBounds: SEJONG_BOUNDS,
+    maxBoundsViscosity: 1.0,
+    minZoom: 10
+  }).setView([36.5, 127.26], 12);
+  // 배경 지도 2종류: 오른쪽 위 버튼으로 바꿀 수 있어요 (한쪽이 안 보이면 다른 쪽을 고르세요)
+  const esri = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+    maxZoom: 18,
+    attribution: 'Tiles &copy; Esri'
+  });
+  const osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19,
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+  });
+  osm.addTo(map);
+  L.control.layers({ 'OpenStreetMap': osm, 'Esri 지도': esri }, null, { position: 'topright' }).addTo(map);
+
+  // 시설ID로 받아 둔 편의시설(기구표) 정보 찾기
+  const ACCESS_DATA = (typeof ACCESS !== 'undefined') ? ACCESS : {};
+  function accessOf(f) {
+    const v = ACCESS_DATA[f[7]];
+    if (v === undefined) return { state: 'pending', list: [] };
+    const list = v.split(',').map(x => x.trim()).filter(Boolean);
+    return list.length ? { state: 'has', list } : { state: 'empty', list: [] };
+  }
+
+  function makePopup(f) {
+    const box = document.createElement('div');
+    const add = (cls, text) => { const d = document.createElement('div'); d.className = cls; d.textContent = text; box.appendChild(d); };
+    add('popup-name', f[0]);
+    add('popup-line', '분류: ' + f[2] + ' (' + f[1] + ')');
+    add('popup-line', '주소: ' + f[3]);
+    if (f[6]) add('popup-line', '설립일자: ' + f[6]);
+    const a = accessOf(f);
+    if (a.state === 'has') {
+      add('popup-head', '갖춰진 편의시설 ' + a.list.length + '가지');
+      const ul = document.createElement('ul'); ul.className = 'popup-ul';
+      a.list.forEach(t => { const li = document.createElement('li'); li.textContent = t; ul.appendChild(li); });
+      box.appendChild(ul);
+    } else if (a.state === 'empty') {
+      add('popup-line', '등록된 편의시설 정보가 없어요.');
+    } else {
+      add('popup-line', '편의시설 정보는 준비 중이에요.');
+    }
+    return box;
+  }
+
+  const layers = {};
+  const counts = {};
+  const bounds = [];
+  const items = []; // 각 시설과 지도 점을 짝지어 보관
+  CATEGORIES.forEach(([name]) => { layers[name] = L.layerGroup(); counts[name] = 0; });
+  const colorOf = Object.fromEntries(CATEGORIES);
+
+  FACILITIES.forEach(f => {
+    const marker = L.circleMarker([f[4], f[5]], {
+      radius: 7, color: '#222', weight: 1, fillColor: colorOf[f[2]], fillOpacity: 0.85
+    });
+    marker.bindPopup(() => makePopup(f));
+    marker.addTo(layers[f[2]]);
+    items.push({ f, marker });
+    counts[f[2]]++;
+    bounds.push([f[4], f[5]]);
+  });
+  map.fitBounds(bounds, { padding: [30, 30] });
+
+  document.getElementById('total').textContent = '등록 시설 ' + FACILITIES.length + '곳';
+
+  const list = document.getElementById('list');
+  const boxes = [];
+  const boxByCat = {};
+  CATEGORIES.forEach(([name, color]) => {
+    const li = document.createElement('li');
+    const label = document.createElement('label');
+    const input = document.createElement('input');
+    input.type = 'checkbox'; input.checked = true;
+    const dot = document.createElement('span'); dot.className = 'dot'; dot.style.background = color;
+    const text = document.createElement('span'); text.textContent = name;
+    const cnt = document.createElement('span'); cnt.className = 'count'; cnt.textContent = counts[name] + '곳';
+    label.append(input, dot, text, cnt);
+    li.appendChild(label);
+    const lb = document.createElement('button');
+    lb.type = 'button'; lb.className = 'list-btn'; lb.textContent = '목록';
+    lb.setAttribute('aria-label', name + ' 시설 목록 보기');
+    lb.addEventListener('click', () => openCategoryList(name));
+    li.appendChild(lb);
+    list.appendChild(li);
+    layers[name].addTo(map);
+    input.addEventListener('change', () => {
+      if (input.checked) layers[name].addTo(map); else map.removeLayer(layers[name]);
+      refreshNear();
+    });
+    boxes.push(input);
+    boxByCat[name] = input;
+  });
+
+  function setAll(on) { boxes.forEach(b => { if (b.checked !== on) { b.checked = on; b.dispatchEvent(new Event('change')); } }); }
+  document.getElementById('all').addEventListener('click', () => setAll(true));
+  document.getElementById('none').addEventListener('click', () => setAll(false));
+
+  // ---------- 내 주변 시설 보기 ----------
+  const statusEl = document.getElementById('nearStatus');
+  const nearList = document.getElementById('nearList');
+  const radiusSel = document.getElementById('radius');
+  const mapEl = document.getElementById('map');
+  let center = null;
+  let centerMarker = null;
+  let ring = null;
+
+  function clearNear() {
+    center = null;
+    if (centerMarker) { map.removeLayer(centerMarker); centerMarker = null; }
+    if (ring) { map.removeLayer(ring); ring = null; }
+    nearList.innerHTML = '';
+    statusEl.textContent = '기준 위치를 정하면 가까운 순서로 보여드려요. 켜 둔 카테고리만 대상이에요.';
+  }
+
+  function setCenter(latlng, moveMap) {
+    center = latlng;
+    if (centerMarker) map.removeLayer(centerMarker);
+    if (ring) map.removeLayer(ring);
+    centerMarker = L.circleMarker(latlng, { radius: 9, color: '#0b5c8a', weight: 3, fillColor: '#fff', fillOpacity: 1 }).addTo(map);
+    centerMarker.bindTooltip('기준 위치');
+    ring = L.circle(latlng, { radius: Number(radiusSel.value), color: '#0b5c8a', weight: 2, fillOpacity: 0.06, interactive: false }).addTo(map);
+    if (moveMap) map.fitBounds(ring.getBounds(), { padding: [30, 30] });
+    refreshNear();
+  }
+
+  function refreshNear() {
+    if (!center) return;
+    const r = Number(radiusSel.value);
+    ring.setRadius(r);
+    const found = [];
+    items.forEach(it => {
+      if (!map.hasLayer(layers[it.f[2]])) return; // 꺼 둔 카테고리는 제외
+      const d = center.distanceTo(it.marker.getLatLng());
+      if (d <= r) found.push({ it, d });
+    });
+    found.sort((a, b) => a.d - b.d);
+    nearList.innerHTML = '';
+    statusEl.textContent = found.length === 0
+      ? '반경 ' + (r >= 1000 ? r / 1000 + 'km' : r + 'm') + ' 안에 켜 둔 카테고리의 시설이 없어요. 반경을 넓혀 보세요.'
+      : '가까운 순서로 ' + found.length + '곳' + (found.length > 30 ? ' (30곳만 표시)' : '');
+    found.slice(0, 30).forEach(({ it, d }) => {
+      const li = document.createElement('li');
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      const dot = document.createElement('span'); dot.className = 'dot'; dot.style.background = colorOf[it.f[2]];
+      const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = it.f[0];
+      const ds = document.createElement('span'); ds.className = 'dist';
+      ds.textContent = d < 1000 ? Math.round(d) + 'm' : (d / 1000).toFixed(1) + 'km';
+      btn.append(dot, nm, ds);
+      btn.addEventListener('click', () => { map.setView(it.marker.getLatLng(), 17); it.marker.openPopup(); });
+      li.appendChild(btn);
+      nearList.appendChild(li);
+    });
+  }
+
+  document.getElementById('locate').addEventListener('click', () => {
+    if (!navigator.geolocation) { statusEl.textContent = '이 브라우저는 위치 찾기를 지원하지 않아요. "지도에서 고르기"를 써 보세요.'; return; }
+    statusEl.textContent = '위치를 확인하는 중이에요. 브라우저가 물으면 "허용"을 눌러 주세요.';
+    navigator.geolocation.getCurrentPosition(pos => {
+      const here = L.latLng(pos.coords.latitude, pos.coords.longitude);
+      if (!L.latLngBounds(SEJONG_BOUNDS).contains(here)) {
+        statusEl.textContent = '현재 위치가 세종시 지도 범위 밖이에요. "지도에서 고르기"로 세종시 안의 위치를 눌러 보세요.';
+        return;
+      }
+      setCenter(here, true);
+    }, err => {
+      statusEl.textContent = err.code === 1
+        ? '위치 사용이 막혀 있어요. 주소창 왼쪽의 자물쇠 아이콘에서 위치를 허용하거나, "지도에서 고르기"를 써 보세요.'
+        : '위치를 찾지 못했어요. "지도에서 고르기"를 써 보세요.';
+    }, { enableHighAccuracy: true, timeout: 10000 });
+  });
+
+  document.getElementById('pick').addEventListener('click', () => {
+    statusEl.textContent = '지도에서 기준으로 삼을 곳을 한 번 눌러 주세요.';
+    mapEl.classList.add('picking');
+    map.once('click', e => { mapEl.classList.remove('picking'); setCenter(e.latlng, false); });
+  });
+
+  radiusSel.addEventListener('change', refreshNear);
+  document.getElementById('clearNear').addEventListener('click', clearNear);
+
+  // ---------- 시설 이름·주소 검색 ----------
+  const qInput = document.getElementById('q');
+  const resultsEl = document.getElementById('results');
+  const norm = t => t.toLowerCase().replace(/\s+/g, '');
+
+  function goTo(it) {
+    const box = boxByCat[it.f[2]];
+    if (!box.checked) { box.checked = true; box.dispatchEvent(new Event('change')); } // 꺼진 카테고리면 자동으로 켜기
+    map.setView(it.marker.getLatLng(), 17);
+    it.marker.openPopup();
+    resultsEl.innerHTML = '';
+  }
+
+  function runSearch() {
+    const q = norm(qInput.value);
+    resultsEl.innerHTML = '';
+    if (!q) return;
+    const hits = [];
+    items.forEach(it => {
+      const name = norm(it.f[0]);
+      const addr = norm(it.f[3]);
+      let rank = -1;
+      if (name.startsWith(q)) rank = 0;
+      else if (name.includes(q)) rank = 1;
+      else if (addr.includes(q)) rank = 2;
+      if (rank >= 0) hits.push({ it, rank });
+    });
+    hits.sort((a, b) => a.rank - b.rank || a.it.f[0].localeCompare(b.it.f[0], 'ko'));
+    if (hits.length === 0) {
+      const li = document.createElement('li'); li.className = 'msg';
+      li.textContent = '찾는 시설이 없어요. 띄어쓰기를 줄이거나 짧게 입력해 보세요.';
+      resultsEl.appendChild(li);
+      return;
+    }
+    const head = document.createElement('li'); head.className = 'msg';
+    head.textContent = hits.length + '곳을 찾았어요' + (hits.length > 20 ? ' (20곳만 표시, 더 입력하면 줄어들어요)' : '');
+    resultsEl.appendChild(head);
+    hits.slice(0, 20).forEach(({ it }) => {
+      const li = document.createElement('li');
+      const btn = document.createElement('button'); btn.type = 'button';
+      const rn = document.createElement('div'); rn.className = 'rn';
+      const dot = document.createElement('span'); dot.className = 'dot'; dot.style.background = colorOf[it.f[2]];
+      const nm = document.createElement('span'); nm.textContent = it.f[0];
+      rn.append(dot, nm);
+      const ra = document.createElement('div'); ra.className = 'ra'; ra.textContent = it.f[3];
+      btn.append(rn, ra);
+      btn.addEventListener('click', () => goTo(it));
+      li.appendChild(btn);
+      resultsEl.appendChild(li);
+    });
+  }
+
+  qInput.addEventListener('input', runSearch);
+  qInput.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { const first = resultsEl.querySelector('button'); if (first) first.click(); }
+    if (e.key === 'Escape') { resultsEl.innerHTML = ''; }
+  });
+
+  // ---------- 카테고리별 시설 목록 ----------
+  const asideEl = document.querySelector('aside');
+  const lvTitle = document.getElementById('lvTitle');
+  const lvType = document.getElementById('lvType');
+  const lvList = document.getElementById('lvList');
+  let lvCat = null;
+
+  function openCategoryList(cat) {
+    lvCat = cat;
+    const inCat = items.filter(it => it.f[2] === cat);
+    lvTitle.textContent = cat + ' ' + inCat.length + '곳';
+    const typeCount = {};
+    inCat.forEach(it => { typeCount[it.f[1]] = (typeCount[it.f[1]] || 0) + 1; });
+    lvType.innerHTML = '';
+    const all = document.createElement('option'); all.value = ''; all.textContent = '전체 (' + inCat.length + ')';
+    lvType.appendChild(all);
+    Object.keys(typeCount).sort((a, b) => typeCount[b] - typeCount[a]).forEach(t => {
+      const o = document.createElement('option'); o.value = t; o.textContent = t + ' (' + typeCount[t] + ')';
+      lvType.appendChild(o);
+    });
+    asideEl.classList.add('listing');
+    renderCategoryList();
+  }
+
+  function renderCategoryList() {
+    const t = lvType.value;
+    const only = document.getElementById('lvOnly').checked;
+    const rows = items.filter(it => it.f[2] === lvCat && (!t || it.f[1] === t) && (!only || accessOf(it.f).state === 'has'));
+    rows.sort((a, b) => a.f[0].localeCompare(b.f[0], 'ko'));
+    lvList.innerHTML = '';
+    rows.forEach(it => {
+      const li = document.createElement('li');
+      const btn = document.createElement('button'); btn.type = 'button';
+      const ln = document.createElement('div'); ln.className = 'ln'; ln.textContent = it.f[0];
+      const lt = document.createElement('div'); lt.className = 'lt'; lt.textContent = it.f[1] + ' / ' + it.f[3];
+      const la = document.createElement('div'); la.className = 'la';
+      const a = accessOf(it.f);
+      if (a.state === 'has') la.textContent = '편의시설 ' + a.list.length + '가지: ' + a.list.slice(0, 2).join(', ') + (a.list.length > 2 ? ' 외' : '');
+      else { la.classList.add('dim'); la.textContent = a.state === 'empty' ? '등록된 편의시설 정보 없음' : '편의시설 정보 준비 중'; }
+      btn.append(ln, lt, la);
+      btn.addEventListener('click', () => goTo(it));
+      li.appendChild(btn);
+      lvList.appendChild(li);
+    });
+    lvList.scrollTop = 0;
+  }
+
+  lvType.addEventListener('change', renderCategoryList);
+  document.getElementById('lvOnly').addEventListener('change', renderCategoryList);
+  document.getElementById('lvBack').addEventListener('click', () => asideEl.classList.remove('listing'));
+
+  // 편의시설 정보를 몇 곳까지 받았는지 안내
+  (function () {
+    const n = items.filter(it => accessOf(it.f).state !== 'pending').length;
+    document.getElementById('note').textContent =
+      '편의시설 정보는 ' + n + '곳(전체 ' + items.length + '곳 중)까지 확인했고, 나머지는 준비 중이에요. 시설 위치는 장애인 편의시설 현황에 등록된 곳이에요.';
+  })();
+</script>
+</body>
+</html>
